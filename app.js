@@ -19,7 +19,8 @@
   let npcs = [];
   let index = 0;
   let assetBase = "";
-  let accessories = []; // accessories-manifest entries (npc + slot + GLB file)
+  let accessories = [];
+  let manifestReady = false, loadSerial = 0; // accessories-manifest entries (npc + slot + GLB file)
 
   function setStatus(text, cls) {
     statusEl.textContent = text;
@@ -33,6 +34,8 @@
   }
 
   async function loadManifest() {
+    const ticket = ++loadSerial;
+    manifestReady = false;
     setStatus("Loading…", "");
     try {
       // cache-busted so every open sees the newest revision without redeploying
@@ -40,9 +43,13 @@
       const res = await fetch(url, { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
-      assetBase = data.assetBase || "";
-      npcs = Array.isArray(data.characters) ? data.characters : [];
-      if (!npcs.length) throw new Error("empty manifest");
+      if (ticket !== loadSerial) return;
+      const rosterErrors = NPCManifestValidation.validateRoster(data);
+      if (rosterErrors.length) throw new Error(rosterErrors.join("; "));
+      const currentId = npcs[index]?.id;
+      assetBase = data.assetBase;
+      npcs = data.characters;
+      let accProblems = [];
       // Accessories manifest, live from the same asset base: every entry
       // carries npc + slot + GLB file, so the 3D view's head / left-hand /
       // back items come from the manifest, not from code. A failed fetch
@@ -53,17 +60,26 @@
         const accRes = await fetch(accUrl, { cache: "no-store" });
         if (!accRes.ok) throw new Error("HTTP " + accRes.status);
         const accData = await accRes.json();
-        accessories = Array.isArray(accData.accessories) ? accData.accessories : [];
+        if (ticket !== loadSerial) return;
+        accProblems = NPCManifestValidation.validateAccessories(accData, npcs);
+        if (accProblems.length) throw new Error(accProblems.join("; "));
+        accessories = accData.accessories;
+        manifestReady = true;
       } catch (accErr) {
+        if (ticket !== loadSerial) return;
         accessories = [];
+        accProblems = [accErr.message];
         console.warn("Showcase: accessories manifest unavailable, 3D view shows held items only", accErr);
       }
-      index = 0;
+      index = Math.max(0, npcs.findIndex(n => n.id === currentId));
       const ver = data.version != null ? " · v" + data.version : "";
-      setStatus("Live manifest" + ver, "ok");
+      setStatus("Live roster" + ver + " · " + npcs.length + " NPCs" + (manifestReady ? " / " + accessories.length + " accessories" : " · accessories invalid/unavailable"), manifestReady ? "ok" : "err");
+      $("manifestDetails").textContent = accProblems.join("; ");
       renderStrip();
       renderCard();
     } catch (err) {
+      if (ticket !== loadSerial) return;
+      $("manifestDetails").textContent = err.message;
       setStatus("Manifest unavailable — check connection, then refresh", "err");
       card.name.textContent = "Could not load NPCs";
       card.role.textContent = "";
@@ -298,6 +314,10 @@
   $("copyScalesBtn").addEventListener("click", async () => {
     const btn = $("copyScalesBtn");
     const overrides = viewer().getTransformOverrides();
+    if (!manifestReady) { $("validationStatus").textContent = "Refresh a valid shared roster and accessories manifest before exporting."; return; }
+    const errors = NPCManifestValidation.validateOverrides(overrides, accessories);
+    if (errors.length) { $("validationStatus").textContent = errors.join("; "); return; }
+    $("validationStatus").textContent = "";
     if (!overrides.length) { flashBtn(btn, "No changes yet"); return; }
     const text = JSON.stringify(overrides, null, 2);
     try {
@@ -305,7 +325,8 @@
     } catch {
       const ta = document.createElement("textarea");
       ta.value = text; document.body.appendChild(ta); ta.select();
-      document.execCommand("copy"); ta.remove();
+      const copied = document.execCommand("copy"); ta.remove();
+      if (!copied) { $("validationStatus").textContent = "Clipboard unavailable; retry in a supported browser."; return; }
     }
     flashBtn(btn, "Copied");
   });

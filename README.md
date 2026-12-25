@@ -46,3 +46,18 @@ Tap ⟳ in the header to re-fetch the manifest any time.
 ## Deploy
 
 Static site. Vercel project auto-deploys from `main`.
+
+## Manifest validation before publishing accessory changes
+
+The live status reports roster size/version and accessory count. Duplicate NPC
+IDs, duplicate accessory IDs or NPC/slot assignments, unknown NPC references,
+invalid asset paths and malformed scale/offset/rotation values are diagnosed.
+A roster with invalid entries is rejected; a bad accessory manifest falls back
+to held items only and disables transform copying. Refresh preserves the current
+NPC when it still exists. Copy validated changes checks each ID, assignment and
+original transform against the loaded manifest, so stale edits cannot be copied
+as if they were still based on the current data. This checks the loaded data
+rather than publishing modifications; a maintainer should still refresh and
+review before applying copied edits to the game manifest.
+
+Run focused regressions with `node --test tests/*.cjs`.

@@ -24,6 +24,7 @@
 </header>
 
 <main>
+  <p id="manifestDetails" role="status" class="npc-notes"></p>
   <section id="stage" class="stage" aria-live="polite">
     <button id="prevBtn" class="nav-btn" aria-label="Previous NPC">‹</button>
     <article class="npc-card" id="npcCard">
@@ -95,8 +96,9 @@
       </div>
       <div class="scale-actions">
         <button class="scale-btn" id="scaleReset" type="button">Reset</button>
-        <button class="scale-btn primary" id="copyScalesBtn" type="button">Copy scales</button>
+        <button class="scale-btn primary" id="copyScalesBtn" type="button">Copy validated changes</button>
       </div>
+      <p id="validationStatus" role="status" class="npc-notes"></p>
     </div>
   </div>
 </div>
@@ -105,6 +107,7 @@
 import { showNPC, stopViewer, getCurrentAccessories, setAccessoryScale, setAccessoryOffset, setAccessoryRotation, resetAccessoryTransform, getTransformOverrides, getScaleOverrides } from './viewer3d.js';
 window.__npcViewer3D = { showNPC, stopViewer, getCurrentAccessories, setAccessoryScale, setAccessoryOffset, setAccessoryRotation, resetAccessoryTransform, getTransformOverrides, getScaleOverrides };
 </script>
+<script src="manifest-validation.js"></script>
 <script src="app.js"></script>
 <script>
 if ('serviceWorker' in navigator) {

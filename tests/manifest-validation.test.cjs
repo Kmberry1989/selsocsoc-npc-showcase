@@ -1,0 +1,11 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {validateRoster,validateAccessories,validateOverrides} = require('../manifest-validation');
+const npc={id:'lyla',name:'Lyla',faceUrl:'assets/face.png',outfitUrl:'assets/coat.png',accessoryGlb:'assets/camera.glb'};
+const accessory={id:'camera',npc:'lyla',slot:'hand',file:'assets/camera.glb',scale:1,offset:[0,0,0]};
+const roster={assetBase:'https://example.invalid/',characters:[npc]};
+test('valid manifest and export',()=>{assert.deepEqual(validateRoster(roster),[]);assert.deepEqual(validateAccessories({accessories:[accessory]},roster.characters),[]);assert.deepEqual(validateOverrides([{id:'camera',npc:'lyla',slot:'hand',scale:1.2,wasScale:1}], [accessory]),[])});
+test('duplicate NPC, malformed URLs, missing roster',()=>{assert.match(validateRoster({...roster,characters:[npc,npc]}).join(),/Duplicate/);assert.match(validateRoster({...roster,characters:[{...npc,faceUrl:'javascript:alert(1)'}]}).join(),/invalid/);assert.match(validateRoster({}).join(),/Roster/)});
+test('unknown NPC and misplaced hand GLB',()=>{assert.match(validateAccessories({accessories:[{...accessory,npc:'unknown'}]},[npc]).join(),/unknown NPC/);assert.match(validateAccessories({accessories:[{...accessory,file:'assets/other.glb'}]},[npc]).join(),/differs/)});
+test('reject duplicate slots and malformed transforms',()=>{assert.match(validateAccessories({accessories:[accessory,{...accessory,id:'other',offset:[0,1]}]},[npc]).join(),/Duplicate accessory slot/);assert.match(validateAccessories({accessories:[{...accessory,scale:NaN}]},[npc]).join(),/positive and finite/)});
+test('reject stale edits and deleted accessories',()=>{const change={id:'camera',npc:'lyla',slot:'hand',scale:1.4,wasScale:1};assert.match(validateOverrides([change],[{...accessory,scale:1.2}]).join(),/stale/);assert.match(validateOverrides([change],[]).join(),/missing or changed/);assert.match(validateOverrides([{...change,offset:[0,0,Infinity],wasOffset:[0,0,0]}],[accessory]).join(),/finite/)});

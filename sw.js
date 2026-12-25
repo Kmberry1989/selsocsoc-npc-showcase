@@ -1,12 +1,13 @@
 /* NPC Showcase service worker — caches the app shell only.
    NPC data and images always come live from the shared manifest,
    so new characters and asset revisions appear without an app update. */
-const CACHE = "npc-showcase-shell-v2";
+const CACHE = "npc-showcase-shell-v3";
 const SHELL = [
   "./",
   "index.html",
   "styles.css",
   "app.js",
+  "manifest-validation.js",
   "manifest.webmanifest",
   "icons/icon-192.png",
   "icons/icon-512.png",
@@ -21,7 +22,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k.startsWith("npc-showcase-shell-") && k !== CACHE).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
